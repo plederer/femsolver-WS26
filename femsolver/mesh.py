@@ -164,12 +164,14 @@ class MeshTrafo:
         return xhat, yhat
 
 
-def Integrate(f, mesh, order=1):
-    """Approximates the integral of f(x, y) over the meshed domain."""
+def Integrate(f, mesh, order=1, element=False):
+    """Approximates the integral of f(x, y) over the meshed domain.
+    With element=True, f is called as f(x, y, nr) with the element number nr."""
     ir = IntegrationRule(order)
     integral = 0.0
     for nr in range(mesh.ne):
         trafo = MeshTrafo(nr, mesh)
         x, y = trafo.map(ir.points[:, 0], ir.points[:, 1])
-        integral += trafo.J * np.sum(ir.weights * f(x, y))
+        values = f(x, y, nr) if element else f(x, y)
+        integral += trafo.J * np.sum(ir.weights * values)
     return integral

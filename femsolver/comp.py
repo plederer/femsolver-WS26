@@ -2,9 +2,9 @@
 import re
 import numpy as np
 from .fem import H1FiniteElement
-from .mesh import MeshTrafo
+from .mesh import MeshTrafo, IntegrationRule
 
-__all__ = ["H1", "GridFunction", "FindElement"]
+__all__ = ["H1", "GridFunction", "FindElement", "Source"]
 
 
 class H1:
@@ -66,3 +66,25 @@ def FindElement(mesh, x, y, tol=1e-12):
         if xhat >= -tol and yhat >= -tol and xhat + yhat <= 1 + tol:
             return nr
     raise ValueError(f"point ({x}, {y}) is not in the mesh")
+
+
+class Source:
+    """Load vector of the linear form  f(v) = int f * v."""
+
+    def __init__(self, space, f, order=3):
+        self.space = space
+        self.f = f
+        self.order = order
+        self.vec = np.zeros(space.ndof)
+
+    def Assemble(self):
+        V = self.space
+        ir = IntegrationRule(self.order)
+        self.vec[:] = 0
+        for nr in range(V.mesh.ne):
+            trafo = MeshTrafo(nr, V.mesh)
+            x, y = trafo.map(ir.points[:, 0], ir.points[:, 1])
+            shapes = V.fe.Evaluate(ir.points[:, 0], ir.points[:, 1])   # (3, nip)
+            bloc = trafo.J * shapes @ (ir.weights * self.f(x, y))
+            self.vec[V.GetDofs(nr)] += bloc
+        return self.vec
