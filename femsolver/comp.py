@@ -1,10 +1,10 @@
-"""Finite element spaces and grid functions."""
+"""Finite element spaces, grid functions and forms."""
 import re
 import numpy as np
 from .fem import H1FiniteElement
 from .mesh import MeshTrafo, IntegrationRule
 
-__all__ = ["H1", "GridFunction", "FindElement", "Source"]
+__all__ = ["H1", "GridFunction", "FindElement", "Laplace", "Source"]
 
 
 class H1:
@@ -88,3 +88,29 @@ class Source:
             bloc = trafo.J * shapes @ (ir.weights * self.f(x, y))
             self.vec[V.GetDofs(nr)] += bloc
         return self.vec
+
+
+class Laplace:
+    """Stiffness matrix of the bilinear form  a(u, v) = int coeff * grad u . grad v."""
+
+    def __init__(self, space, coeff=1.0):
+        self.space = space
+        self.coeff = coeff
+        self.mat = np.zeros((space.ndof, space.ndof))
+
+    def Assemble(self):
+        V = self.space
+        ir = IntegrationRule(0)                     # gradients are constant for order 1
+        self.mat[:] = 0
+        for nr in range(V.mesh.ne):
+            trafo = MeshTrafo(nr, V.mesh)
+            Dinv = np.linalg.inv(trafo.D)
+            dofs = V.GetDofs(nr)
+            Aloc = np.zeros((V.fe.ndof, V.fe.ndof))
+            for (xhat, yhat), w in zip(ir.points, ir.weights):
+                # gradients on T: grad phi = D^{-T} grad phihat  (rows = shape functions)
+                grads = V.fe.DEvaluate(xhat, yhat) @ Dinv
+                Aloc += w * trafo.J * self.coeff * grads @ grads.T
+            # C_T A_T C_T^T: add Aloc[m, n] to mat[dofs[m], dofs[n]]
+            self.mat[np.ix_(dofs, dofs)] += Aloc
+        return self.mat
