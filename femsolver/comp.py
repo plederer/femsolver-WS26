@@ -47,6 +47,16 @@ class GridFunction:
         for i, (x, y) in enumerate(self.space.mesh.points):
             self.vec[i] = f(x, y)
 
+    def SetBoundary(self, f, boundary=".*"):
+        """Sets the dofs at the vertices of all boundary edges whose label
+        matches boundary (a regular expression, as dirichlet in H1)
+        to the values f(x, y). All other dofs are not changed."""
+        mesh = self.space.mesh
+        for (a, b), label in zip(mesh.bnd_edges, mesh.bnd_labels):
+            if re.fullmatch(boundary, label):
+                for i in (a, b):
+                    self.vec[i] = f(*mesh.points[i])
+
     def Evaluate(self, x, y, nr=None):
         """Value of u_h at the physical point(s) (x, y) in element nr.
         If nr is None, the element containing the point (x, y) is searched."""
