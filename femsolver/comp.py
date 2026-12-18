@@ -68,6 +68,20 @@ class GridFunction:
         shapes = self.space.fe.Evaluate(xhat, yhat)
         return self.vec[dofs] @ shapes
 
+    def DEvaluate(self, x, y, nr=None):
+        """Gradient of u_h at the physical point(s) (x, y) in element nr,
+        returned as the two components (du_h/dx, du_h/dy)."""
+        mesh = self.space.mesh
+        if nr is None:
+            nr = FindElement(mesh, x, y)
+        trafo = MeshTrafo(nr, mesh)
+        dofs = self.space.GetDofs(nr)
+        # rows of grads: grad phi_m on T = D^{-T} grad phihat_m (constant)
+        grads = self.space.fe.DEvaluate(0, 0) @ np.linalg.inv(trafo.D)
+        ux, uy = self.vec[dofs] @ grads
+        ones = np.ones_like(x, dtype=float)      # same shape as x
+        return ux * ones, uy * ones
+
 
 def FindElement(mesh, x, y, tol=1e-12):
     """Number of an element containing the point (x, y)."""
